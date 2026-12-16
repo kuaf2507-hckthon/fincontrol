@@ -10,6 +10,7 @@ Daromad manbalari, budjetlar va xarajatlarni nazorat qiluvchi, moliyaviy xavflar
 | Rahbar paneli | https://kuaf2507-hckthon.github.io/fincontrol/admin.html |
 | Avtomatik testlar | https://kuaf2507-hckthon.github.io/fincontrol/tests.html |
 | Kod | https://github.com/kuaf2507-hckthon/fincontrol |
+| Taqdimot (PowerPoint) | [FINCONTROL-taqdimot.pptx](https://github.com/kuaf2507-hckthon/fincontrol/raw/main/FINCONTROL-taqdimot.pptx) — 13 slayd, so‘zlovchi izohlari bilan |
 
 Sayt hech narsa o‘rnatmasdan kompyuter va telefonda ochiladi va demo ma'lumotlar bilan boshlanadi.
 
