@@ -1,0 +1,4 @@
+# Lokal ma'lumotlar fayli (har bir kompyuterda o'zi yaratiladi)
+fincontrol/data/
+*.tmp
+.claude/

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FINCONTROL testlari</title>
+<style>
+:root{--bg:#080B09;--card:#101812;--fg:#F5F5F0;--muted:#A5B3A8;--ok:#43C17F;--bad:#EF6B5E;--gold:#D4AF37;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 system-ui,sans-serif;padding:24px max(16px,env(safe-area-inset-left,0px))}
+h1{font-size:20px;margin:0 0 4px;color:var(--gold)}
+.sum{margin:10px 0 18px;font-weight:600}
+.t{display:flex;gap:10px;padding:7px 10px;border-radius:8px;background:var(--card);margin:4px 0}
+.t b{min-width:44px}.ok b{color:var(--ok)}.bad b{color:var(--bad)}
+.t small{color:var(--muted);display:block}
+h2{font-size:14px;color:var(--muted);margin:18px 0 6px;text-transform:uppercase;letter-spacing:.08em}
+</style></head><body>
+<h1>FINCONTROL — avtomatik testlar</h1>
+<div class="muted" style="color:var(--muted)">engine.js (hisob-kitob yadrosi) ustida haqiqiy ishga tushiriladigan testlar. Natija shu sahifa ochilganda hisoblanadi.</div>
+<div class="sum" id="sum"></div>
+<div id="out"></div>
+<script src="engine.js"></script>
+<script>
+const FC = window.FC; const out = document.getElementById('out'); let pass = 0, fail = 0; const results = [];
+function group(n){ const h = document.createElement('h2'); h.textContent = n; out.appendChild(h); }
+function t(name, fn){ let ok = false, msg = ''; try { const r = fn(); ok = r === true || r === undefined; if (r !== true && r !== undefined) msg = String(r); } catch(e){ msg = e.message; }
+  ok ? pass++ : fail++; results.push({name, ok, msg}); const d = document.createElement('div'); d.className = 't ' + (ok ? 'ok' : 'bad'); d.innerHTML = '<b>' + (ok ? 'OK' : 'XATO') + '</b><div></div>'; d.lastChild.textContent = name; if (msg){ const s = document.createElement('small'); s.textContent = msg; d.lastChild.appendChild(s); } out.appendChild(d); }
+function eq(a, b){ if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error('kutilgan ' + JSON.stringify(b) + ', olingan ' + JSON.stringify(a)); return true; }
+const TODAY = '2026-12-16';
+const demo = () => FC.demoData();
+
+group('1. Demo ma’lumotlar va dashboard ko‘rsatkichlari');
+t('Asosiy faoliyat daromadi = 700 000 000', () => eq(FC.sourceIncome(demo(), 'src-kontrakt'), 700000000));
+t('Qo‘shimcha xizmatlar = 50 000 000', () => eq(FC.sourceIncome(demo(), 'src-qoshimcha'), 50000000));
+t('Ijara daromadi = 20 000 000', () => eq(FC.sourceIncome(demo(), 'src-ijara'), 20000000));
+t('Jami daromad = 770 000 000', () => eq(FC.compute(demo(), TODAY).totalIncome, 770000000));
+t('Loyiha xarajati = 25 000 000', () => eq(FC.compute(demo(), TODAY).totalExpense, 25000000));
+t('Budjet ajratmasi = 30 000 000', () => eq(FC.compute(demo(), TODAY).totalBudget, 30000000));
+t('Qolgan mablag‘ = 5 000 000', () => eq(FC.compute(demo(), TODAY).remaining, 5000000));
+t('Taqsimlanmagan = 740 000 000', () => eq(FC.compute(demo(), TODAY).unallocated, 740000000));
+t('Budjet ijrosi = 83,3%', () => eq(Math.round(FC.compute(demo(), TODAY).execPct * 10) / 10, 83.3));
+t('Kassa qoldig‘i = 745 000 000', () => eq(FC.compute(demo(), TODAY).cash, 745000000));
+t('Oylik qatorning oxirgi yig‘ma qoldig‘i kassaga teng', () => { const c = FC.compute(demo(), TODAY); return eq(c.monthly[c.monthly.length - 1].balance, c.cash); });
+t('Manba ulushlari yig‘indisi 100%', () => eq(Math.round(FC.compute(demo(), TODAY).bySource.reduce((s, x) => s + x.share, 0)), 100));
+
+group('2. Daromad: qo‘shish, tahrirlash, o‘chirish');
+t('Yangi tushum qo‘shilganda jami daromad oshadi', () => { const s = demo(); s.incomes.push({id:'x', sourceId:'src-ijara', amount:3000000, date:'2026-12-14'}); return eq(FC.compute(s).totalIncome, 773000000); });
+t('Summasiz tushum rad etiladi', () => !!FC.validateIncome(demo(), {sourceId:'src-ijara', amount:0, date:'2026-12-01'}).amount);
+t('Manbasiz tushum rad etiladi', () => !!FC.validateIncome(demo(), {sourceId:'yoq', amount:5, date:'2026-12-01'}).sourceId);
+t('Sanasiz tushum rad etiladi', () => !!FC.validateIncome(demo(), {sourceId:'src-ijara', amount:5, date:''}).date);
+t('Tahrirlash budjetdan pastga tushirsa rad etiladi', () => { const s = demo(); s.incomes = s.incomes.filter(i => i.sourceId !== 'src-kontrakt'); s.incomes.push({id:'only', sourceId:'src-kontrakt', amount:30000000, date:'2026-09-01'}); return !!FC.validateIncome(s, {sourceId:'src-kontrakt', amount:10000000, date:'2026-09-01'}, 'only').amount; });
+t('Oddiy tahrirlash ruxsat etiladi', () => FC.hasErrors(FC.validateIncome(demo(), {sourceId:'src-kontrakt', amount:290000000, date:'2026-09-15'}, 'inc-k-09')) === false);
+t('O‘chirish manbani budjetdan kam qoldirsa taqiqlanadi', () => { const s = demo(); s.incomes = [{id:'a', sourceId:'src-kontrakt', amount:30000000, date:'2026-09-01'}]; return FC.canDeleteIncome(s, 'a').ok === false; });
+t('Oddiy tushumni o‘chirish mumkin', () => FC.canDeleteIncome(demo(), 'inc-i-12').ok === true);
+t('Tushum yoki budjeti bor manbani o‘chirish taqiqlanadi', () => FC.canDeleteSource(demo(), 'src-kontrakt').ok === false);
+t('Bir xil nomli manba rad etiladi', () => !!FC.validateSource(demo(), {name:'ijara daromadi', type:'Ijara'}).name);
+
+group('3. Budjet: yaratish, tahrirlash, o‘chirish, mablag‘ cheklovi');
+t('Manbada yo‘q mablag‘ni ajratish rad etiladi (ijara 20 mln, 25 mln so‘ralgan)', () => !!FC.validateBudget(demo(), {name:'Ta’mir', type:'Infratuzilma', sourceId:'src-ijara', amount:25000000, start:'2026-12-01', end:'2027-01-01', warnPct:80}).amount);
+t('Mavjud mablag‘ doirasida ajratish qabul qilinadi', () => FC.hasErrors(FC.validateBudget(demo(), {name:'Ta’mir', type:'Infratuzilma', sourceId:'src-ijara', amount:20000000, start:'2026-12-01', end:'2027-01-01', warnPct:80})) === false);
+t('Kontraktdan bo‘sh qoldiq = 670 000 000', () => eq(FC.availableForSource(demo(), 'src-kontrakt'), 670000000));
+t('Tahrirlashda o‘z ajratmasi hisobga olinmaydi', () => eq(FC.availableForSource(demo(), 'src-kontrakt', 'bud-ai-lab'), 700000000));
+t('Ajratmani sarflangandan kam qilish rad etiladi', () => !!FC.validateBudget(demo(), Object.assign({}, demo().budgets[0], {amount:20000000}), 'bud-ai-lab').amount);
+t('Tugash sanasi boshlanishdan oldin bo‘lsa rad etiladi', () => !!FC.validateBudget(demo(), {name:'Test', type:'Boshqa', sourceId:'src-ijara', amount:1, start:'2026-12-10', end:'2026-12-01', warnPct:80}).end);
+t('Xarajati bor budjetni o‘chirish taqiqlanadi', () => FC.canDeleteBudget(demo(), 'bud-ai-lab').ok === false);
+t('Xarajatsiz budjetni o‘chirish mumkin', () => { const s = demo(); s.expenses = []; return FC.canDeleteBudget(s, 'bud-ai-lab').ok === true; });
+
+group('4. Xarajat va limit nazorati');
+t('Qoldiq doirasidagi xarajat qabul qilinadi', () => FC.hasErrors(FC.validateExpense(demo(), {budgetId:'bud-ai-lab', amount:4000000, date:'2026-12-16', category:'Uskunalar', note:'Monitor'}).errors) === false);
+t('Limitdan oshgan xarajat ruxsatsiz rad etiladi', () => { const v = FC.validateExpense(demo(), {budgetId:'bud-ai-lab', amount:8000000, date:'2026-12-16', category:'Uskunalar', note:'Server'}); return v.overLimit && !!v.errors.amount && v.excess === 3000000; });
+t('Ruxsat bor, sabab yo‘q — rad etiladi', () => !!FC.validateExpense(demo(), {budgetId:'bud-ai-lab', amount:8000000, date:'2026-12-16', category:'Uskunalar', note:'Server', allowOver:true, reason:''}).errors.reason);
+t('Ruxsat + sabab bilan qabul qilinadi', () => FC.hasErrors(FC.validateExpense(demo(), {budgetId:'bud-ai-lab', amount:8000000, date:'2026-12-16', category:'Uskunalar', note:'Server', allowOver:true, reason:'Grant muddati tugashidan oldin zarur xarid'}).errors) === false);
+t('Tasdiqlanmagan budjetga xarajat rad etiladi', () => { const s = demo(); s.budgets[0].status = 'draft'; return !!FC.validateExpense(s, {budgetId:'bud-ai-lab', amount:1, date:'2026-12-16', category:'Boshqa', note:'abc'}).errors.budgetId; });
+t('Xarajat qo‘shilganda qoldiq va ijro avtomatik yangilanadi', () => { const s = demo(); s.expenses.push({id:'n', budgetId:'bud-ai-lab', amount:5000000, date:'2026-12-16', category:'Boshqa'}); const c = FC.compute(s); return eq([c.remaining, Math.round(c.execPct)], [0, 100]); });
+t('Limitdan oshgan budjet "over" holatiga o‘tadi', () => { const s = demo(); s.expenses.push({id:'n', budgetId:'bud-ai-lab', amount:6000000, date:'2026-12-16', category:'Boshqa', overLimit:true}); return eq(FC.compute(s).byBudget[0].level, 'over'); });
+t('Tahrirlashda xarajatning o‘zi qoldiqdan chiqarib hisoblanadi', () => FC.hasErrors(FC.validateExpense(demo(), {budgetId:'bud-ai-lab', amount:19000000, date:'2026-10-20', category:'Uskunalar', note:'GPU'}, 'exp-1').errors) === false);
+
+group('5. Ikki marta hisoblashdan himoya');
+t('compute() takroran chaqirilganda natija o‘zgarmaydi', () => { const s = demo(); const a = FC.compute(s); FC.compute(s); FC.compute(s); return eq(FC.compute(s).totalIncome, a.totalIncome); });
+t('compute() kirish holatini o‘zgartirmaydi', () => { const s = demo(); const before = JSON.stringify(s); FC.compute(s); FC.detectRisks(s); FC.analyze(s); return eq(JSON.stringify(s), before); });
+t('Bir xil identifikatorli yozuvni qayta saqlash (upsert) summani ikkilantirmaydi', () => { const s = demo(); const doc = {id:'dup', sourceId:'src-ijara', amount:1000000, date:'2026-12-15'};
+  const upsert = d => { const i = s.incomes.findIndex(x => x.id === d.id); if (i >= 0) s.incomes[i] = d; else s.incomes.push(d); };
+  upsert(doc); upsert(Object.assign({}, doc)); return eq(FC.compute(s).totalIncome, 771000000); });
+t('Demo ma’lumotlarni ikki marta yuklash jami summani o‘zgartirmaydi', () => { const s = FC.emptyState(); const load = () => { const d = demo(); ['sources','incomes','budgets','expenses'].forEach(c => d[c].forEach(x => { const i = s[c].findIndex(y => y.id === x.id); if (i >= 0) s[c][i] = x; else s[c].push(x); })); }; load(); load(); return eq(FC.compute(s).totalIncome, 770000000); });
+
+group('6. Xavflarni aniqlash');
+const risks = FC.detectRisks(demo(), TODAY); const has = id => risks.some(r => r.id === id || r.id.startsWith(id));
+t('Bir manbaga bog‘liqlik aniqlanadi (90,9%)', () => has('conc'));
+t('Limitga yaqinlashish aniqlanadi (83%)', () => has('near-'));
+t('Daromad kamayishi aniqlanadi (Dek vs Noy)', () => has('decline'));
+t('Ishlatilmayotgan mablag‘ aniqlanadi (96% taqsimlanmagan)', () => has('idle'));
+t('Har bir xavfda daraja, sabab, raqamlar, ta’sir va tavsiya bor', () => risks.every(r => r.level && r.reason && r.evidence.length && r.impact && r.recommendation));
+t('Limitdan oshish kritik deb baholanadi', () => { const s = demo(); s.expenses.push({id:'n', budgetId:'bud-ai-lab', amount:6000000, date:'2026-12-16', category:'Boshqa', overLimit:true, reason:'test'}); const r = FC.detectRisks(s, TODAY); return r[0].level === 'critical' && r.some(x => x.id === 'unplanned'); });
+t('Xarajat keskin oshishi aniqlanadi', () => { const s = demo(); s.expenses.push({id:'s', budgetId:'bud-ai-lab', amount:30000000, date:'2027-01-05', category:'Boshqa'}); return FC.detectRisks(s, TODAY).some(r => r.id === 'spike'); });
+t('Manfiy kassa kritik xavf beradi', () => { const s = demo(); s.expenses.push({id:'b', budgetId:'bud-ai-lab', amount:900000000, date:'2026-12-16', category:'Boshqa'}); return FC.detectRisks(s, TODAY).some(r => r.id === 'cash' && r.level === 'critical'); });
+
+group('7. Tahlil va prognoz');
+const an = FC.analyze(demo(), TODAY);
+t('Eng katta daromad manbasi — Kontrakt to‘lovlari', () => eq(an.insights[0].v, 'Kontrakt to‘lovlari'));
+t('Eng ko‘p xarajat yo‘nalishi — Uskunalar', () => eq(an.insights[1].v, 'Uskunalar'));
+t('Tejash imkoniyati raqam bilan hisoblanadi (uskunalar 10% = 1,4 mln)', () => eq(an.savings[0].amount, 1400000));
+t('Ball 0–100 oralig‘ida', () => an.score >= 0 && an.score <= 100);
+t('Prognoz 3 oyni qaytaradi va daromad manfiy emas', () => an.forecast.points.length === 3 && an.forecast.points.every(p => p.income >= 0));
+t('Prognoz birinchi oyi — 2027-01', () => eq(an.forecast.points[0].month, '2027-01'));
+
+group('8. What-if simulyatsiya');
+t('Daromad −15%: 770 → 654,5 mln', () => eq(FC.simulate(demo(), {incomePct:-15}).after.totalIncome, 654500000));
+t('Xarajat +20%: 25 → 30 mln', () => eq(FC.simulate(demo(), {expensePct:20}).after.totalExpense, 30000000));
+t('Xarajat +20% budjetni 100% ga yetkazadi', () => eq(Math.round(FC.simulate(demo(), {expensePct:20}).after.byBudget[0].pct), 100));
+t('Yangi loyiha 50 mln: umumiy budjet 80 mln, taqsimlanmagan 690 mln', () => { const r = FC.simulate(demo(), {newProject:50000000, newProjectSource:'src-kontrakt'}).after; return eq([r.totalBudget, r.unallocated], [80000000, 690000000]); });
+t('Ko‘chirish: 5 mln yangi loyihaga — AI lab limitdan oshadi', () => { const r = FC.simulate(demo(), {newProject:50000000, newProjectSource:'src-kontrakt', transferFrom:'bud-ai-lab', transferTo:'__sim_new', transferAmount:5000000}); return r.after.byBudget.find(b => b.id === 'bud-ai-lab').remaining === 0 && r.problems.length > 0; });
+t('Simulyatsiya asl ma’lumotlarni o‘zgartirmaydi', () => { const s = demo(); const before = JSON.stringify(s); FC.simulate(s, {incomePct:-15, expensePct:20, newProject:50000000, transferFrom:'bud-ai-lab', transferTo:'__sim_new', transferAmount:1}); return eq(JSON.stringify(s), before); });
+t('Ijara manbasidan 50 mln loyiha kamomad muammosini ko‘rsatadi', () => FC.simulate(demo(), {newProject:50000000, newProjectSource:'src-ijara'}).problems.some(p => p.includes('kamomad')));
+
+group('9. Hisobotlar');
+const R = FC.reportTables(demo(), '', '');
+t('Daromadlar hisoboti: 12 qator, jami 770 mln', () => eq([R.incomes.rows.length, R.incomes.total], [12, 770000000]));
+t('Xarajatlar hisoboti: 3 qator, jami 25 mln', () => eq([R.expenses.rows.length, R.expenses.total], [3, 25000000]));
+t('Sana oralig‘i filtri: faqat dekabr — daromad 113 mln', () => eq(FC.reportTables(demo(), '2026-12-01', '2026-12-31').incomes.total, 113000000));
+t('Budjet ijrosi hisobotida ijro 83,3%', () => eq(R.execution.rows[0][5], 83.3));
+t('Qolgan mablag‘lar hisobotida taqsimlanmagan 740 mln', () => eq(R.balances.rows.find(r => r[0] === 'Taqsimlanmagan')[1], 740000000));
+
+group('10. Rahbariyat tasdig‘i va budjet boshqaruvi');
+const reqs = FC.demoRequests(); const items = reqs[0].items;
+t('Demo so‘rovlar tasdiqlanmaguncha jami raqamlarni o‘zgartirmaydi (770 / 25 / 30 mln)', () => { const c = FC.compute(demo()); return eq([c.totalIncome, c.totalExpense, c.totalBudget], [770000000, 25000000, 30000000]); });
+t('flattenRequests: 3 ta kutilayotgan so‘rov', () => eq(FC.flattenRequests(reqs, []).filter(r => r.status === 'pending').length, 3));
+t('Qaror qabul qilingan so‘rov "kutilmoqda"dan chiqadi', () => eq(FC.flattenRequests(reqs, [{id:'req-demo-2', status:'rejected'}]).filter(r => r.status === 'pending').length, 2));
+t('Limitdan oshgan xarajat so‘rovi rahbar uchun tasdiqlanadigan', () => FC.hasErrors(FC.validateChange(demo(), items[0].change, {leader:true})) === false);
+t('Xodim sababsiz limitdan oshgan xarajat yubora olmaydi', () => { const ch = JSON.parse(JSON.stringify(items[0].change)); ch.data.reason = ''; return FC.hasErrors(FC.validateChange(demo(), ch, {leader:false})); });
+t('Xarajat so‘rovi tasdiqlansa: xarajat 33 mln, AI lab ijrosi 110%', () => { const s = FC.applyChange(demo(), items[0].change); const c = FC.compute(s); return eq([c.totalExpense, Math.round(c.byBudget[0].pct)], [33000000, 110]); });
+t('Budjet so‘rovi: qo‘shimcha ta’lim manbasidan 15 mln (mavjud 50 mln) — ruxsat', () => FC.hasErrors(FC.validateChange(demo(), items[1].change, {leader:true})) === false);
+t('Tushum so‘rovi tasdiqlansa: jami daromad 774 mln', () => eq(FC.compute(FC.applyChange(demo(), items[2].change)).totalIncome, 774000000));
+t('Bir so‘rovni ikki marta qo‘llash summani ikkilantirmaydi', () => { const s = FC.applyChange(FC.applyChange(demo(), items[2].change), items[2].change); return eq(FC.compute(s).totalIncome, 774000000); });
+t('Allaqachon qo‘llangan "create" qayta tekshiruvda o‘zini ikki marta hisoblamaydi', () => { const s = FC.applyChange(demo(), items[1].change); return FC.hasErrors(FC.validateChange(s, items[1].change, {leader:true})) === false; });
+t('O‘chirilgan yozuvni tahrirlash so‘rovi rad etiladi', () => !!FC.validateChange(demo(), {kind:'incomes', op:'update', targetId:'yoq', data:{sourceId:'src-ijara', amount:1, date:'2026-12-01'}}, {leader:true})._);
+t('Muzlatilgan budjetga xarajat qilib bo‘lmaydi', () => { const s = demo(); s.budgets[0].status = 'frozen'; return !!FC.validateExpense(s, {budgetId:'bud-ai-lab', amount:1, date:'2026-12-16', category:'Boshqa', note:'abc'}).errors.budgetId; });
+t('applyChange asl holatni o‘zgartirmaydi', () => { const s = demo(); const b = JSON.stringify(s); FC.applyChange(s, items[0].change); return eq(JSON.stringify(s), b); });
+const s2 = () => FC.applyChange(demo(), items[1].change);
+t('Ko‘chirish: AI labdan 5 mln sportga — ruxsat (sarflanmagan qoldiq 5 mln, sport manbasi boshqa, bo‘sh 35 mln)', () => FC.hasErrors(FC.validateTransfer(s2(), {from:'bud-ai-lab', to:'bud-req-sport', amount:5000000, reason:'Loyiha yakunlandi'})) === false);
+t('Ko‘chirish: sarflanmagan qoldiqdan ko‘p — rad', () => !!FC.validateTransfer(s2(), {from:'bud-ai-lab', to:'bud-req-sport', amount:6000000, reason:'Sinov uchun'}).amount);
+t('Ko‘chirish: sababsiz — rad', () => !!FC.validateTransfer(s2(), {from:'bud-ai-lab', to:'bud-req-sport', amount:1000000, reason:''}).reason);
+t('Ko‘chirish qo‘llangach: jami budjet o‘zgarmaydi (45 mln), AI lab 25 mln', () => { const s = FC.applyChange(s2(), {kind:'transfer', op:'apply', data:{from:'bud-ai-lab', to:'bud-req-sport', amount:5000000}}); const c = FC.compute(s); return eq([c.totalBudget, s.budgets.find(b => b.id === 'bud-ai-lab').amount], [45000000, 25000000]); });
+t('changeImpact: xarajat so‘rovining kassaga ta’siri 745 → 737 mln', () => { const im = FC.changeImpact(demo(), items[0].change); return eq([im.before.cash, im.after.cash], [745000000, 737000000]); });
+
+group('11. Formatlash');
+t('fmt: 770000000 → "770 000 000 so‘m"', () => eq(FC.fmt(770000000), '770 000 000 so‘m'));
+t('fmtShort: 654500000 → "654,5 mln"', () => eq(FC.fmtShort(654500000), '654,5 mln'));
+t('addMonths: 2026-12 + 1 → 2027-01', () => eq(FC.addMonths('2026-12', 1), '2027-01'));
+
+document.getElementById('sum').innerHTML = '<span style="color:var(--ok)">' + pass + ' ta o‘tdi</span> · <span style="color:' + (fail ? 'var(--bad)' : 'var(--muted)') + '">' + fail + ' ta xato</span> · jami ' + (pass + fail);
+window.__testResults = {pass, fail, results};
+</script>
+</body></html>
