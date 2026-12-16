@@ -1,4 +1,4 @@
-# Lokal ma'lumotlar fayli (har bir kompyuterda o'zi yaratiladi)
-fincontrol/data/
+# Lokal ma'lumotlar fayli (har bir kompyuterda FINCONTROL.bat birinchi ishga tushganda o'zi yaratiladi)
+data/
 *.tmp
 .claude/
