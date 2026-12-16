@@ -497,7 +497,9 @@ function setSync(){
 
 function renderBanner(){
   const b = $('#banner'); let h = '';
-  if (mode === 'local' && localKind === 'browser') h = `<div class="banner">${ico('info')}<div class="grow"><b>Lokal rejim (brauzer xotirasi).</b> Ma'lumotlar faqat shu brauzerda saqlanadi. Faylga saqlash uchun ilovani <b>FINCONTROL.bat</b> orqali oching.</div></div>`;
+  if (mode === 'local' && localKind === 'browser') h = /github\.io$/.test(location.hostname)
+    ? `<div class="banner">${ico('info')}<div class="grow"><b>Onlayn demo.</b> Kiritgan ma'lumotlaringiz faqat shu brauzerda saqlanadi va boshqalarga ko‘rinmaydi. Rahbar ↔ xodim ko‘rinishini yuqoridagi belgi orqali almashtiring. Boshlang‘ich holatga qaytish: Sozlamalar → «Demo holatga qaytarish».</div></div>`
+    : `<div class="banner">${ico('info')}<div class="grow"><b>Lokal rejim (brauzer xotirasi).</b> Ma'lumotlar faqat shu brauzerda saqlanadi. Faylga saqlash uchun ilovani <b>FINCONTROL.bat</b> orqali oching.</div></div>`;
   else if (mode === 'slow') h = `<div class="banner">${ico('cloud')}<div class="grow"><b>Bulutli baza hali javob bermadi.</b> Internet aloqasini tekshiring. Ma'lumotlar kelishi bilan sahifa o‘zi yangilanadi.</div><button class="btn btn-ghost btn-sm" data-act="go-local">Demo bilan ko‘rish</button></div>`;
   else if (mode === 'error') h = `<div class="banner err">${ico('alert')}<div class="grow"><b>Sinxronlashda xato.</b> ${esc(errText(lastError))}</div><button class="btn btn-ghost btn-sm" data-act="reconnect">${ico('refresh','sm')}Qayta ulanish</button></div>`;
   else if (role === 'viewer' || (mode === 'online' && !canWrite)) h = `<div class="banner">${ico('lock')}<div class="grow"><b>Faqat ko‘rish rejimi.</b> Sizda ma'lumot kiritish huquqi yo‘q. Huquq olish uchun rahbariyatga murojaat qiling.</div></div>`;

@@ -2,6 +2,14 @@
 
 Daromad manbalari, budjetlar va xarajatlarni nazorat qiluvchi, xavflarni aniqlaydigan, tahlil va what-if simulyatsiya qiladigan, rahbariyat tasdig‘i bilan ishlaydigan veb-platforma.
 
+## 🔗 Saytni ochish
+
+**https://kuaf2507-hckthon.github.io/fincontrol/**
+
+Hech narsa o‘rnatmasdan brauzerda ochiladi (kompyuter va telefon). Demo ma'lumotlar bilan boshlanadi; kiritilgan o‘zgarishlar faqat shu brauzerda saqlanadi. Rahbar ↔ xodim ko‘rinishi yuqoridagi «Rahbariyat» belgisi orqali almashtiriladi.
+
+Testlar: https://kuaf2507-hckthon.github.io/fincontrol/fincontrol/tests.html
+
 ## Tez ishga tushirish (Windows, internetsiz)
 
 1. Repozitoriyni yuklab oling (**Code → Download ZIP**) va oching.
@@ -23,7 +31,7 @@ Batafsil: [fincontrol/README.md](fincontrol/README.md) — fayllar tuzilishi, te
 
 ## Testlar
 
-Server ishlab turganda `http://localhost:8765/tests.html` — hisob-kitob yadrosi uchun 89 ta avtomatik test.
+[Onlayn testlar sahifasi](https://kuaf2507-hckthon.github.io/fincontrol/fincontrol/tests.html) yoki lokal server ishlab turganda `http://localhost:8765/tests.html` — hisob-kitob yadrosi uchun 89 ta avtomatik test.
 
 ## Texnologiyalar
 

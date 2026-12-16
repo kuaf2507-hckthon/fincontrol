@@ -1,6 +1,8 @@
 # FINCONTROL — universitet moliyasini aqlli boshqarish tizimi
 
-Nashr qilingan sahifa: https://claude.ai/artifact/PqnkReNxEQdDS61VJthdTp
+Ochiq sayt (GitHub Pages): https://kuaf2507-hckthon.github.io/fincontrol/
+Kod: https://github.com/kuaf2507-hckthon/fincontrol
+Bulutli versiya (claude.ai artifact, ulashilganlarga ochiq): https://claude.ai/artifact/PqnkReNxEQdDS61VJthdTp
 Testlar sahifasi (nashr ichida): `tests.html`
 
 ## Fayllar
