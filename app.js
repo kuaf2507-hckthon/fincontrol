@@ -134,7 +134,8 @@ async function startLocal(reason){
   unsubs.forEach(u => { try{u()}catch(e){} }); unsubs = [];
   localReason = reason; mode = 'local'; canWrite = true; localKind = ''; localErr = null;
   let loaded = null;
-  if (/^https?:$/.test(location.protocol) && !window.claude){
+  // GitHub Pages statik xosting: lokal server (/api/state) u yerda yo'q, shuning uchun so'ralmaydi.
+  if (/^https?:$/.test(location.protocol) && !window.claude && !/github\.io$/.test(location.hostname)){
     try { const r = await fetch('api/state', {cache:'no-store'}); const ct = r.headers.get('content-type') || '';
       if (ct.includes('json')){ const j = await r.json(); localKind = 'file'; if (r.ok && j && Array.isArray(j.sources)) loaded = j; } } catch(e){}
   }
